@@ -38,15 +38,12 @@ from com.sun.star.ucb import XParameterizedContentProvider
 
 from com.sun.star.logging.LogLevel import INFO
 
-from ddrive import ContentProvider
+from ddrive.contentprovider import ContentProvider
 
-from ddrive import getLogger
+from ddrive.logger.helper import getLogger
 
-from ddrive import g_identifier
-from ddrive import g_basename
-from ddrive import g_defaultlog
-
-import traceback
+from ddrive.configuration import g_basename
+from ddrive.configuration import g_defaultlog
 
 # pythonloader looks for a static g_ImplementationHelper variable
 g_ImplementationHelper = unohelper.ImplementationHelper()
@@ -69,12 +66,13 @@ class NamedProvider(unohelper.Base,
     # XContentProvider
     def queryContent(self, identifier):
         return self.getContentProvider().queryContent(identifier)
+
     def compareContentIds(self, identifier1, identifier2):
         return self.getContentProvider().compareContentIds(identifier1, identifier2)
 
     # XContentIdentifierFactory
     def createContentIdentifier(self, identifier):
-       return self.getContentProvider().createContentIdentifier(identifier)
+        return self.getContentProvider().createContentIdentifier(identifier)
 
     # XContentProviderSupplier
     def getContentProvider(self):
@@ -83,18 +81,22 @@ class NamedProvider(unohelper.Base,
         return self._provider
 
     # XParameterizedContentProvider
-    def registerInstance(self, template, arguments, replace):
+    def registerInstance(self, _template, _arguments, _replace):
         return None
+
     def deregisterInstance(self, scheme, authority):
         pass
 
     # XServiceInfo
     def supportsService(self, service):
         return g_ImplementationHelper.supportsService(g_ImplementationName, service)
+
     def getImplementationName(self):
         return g_ImplementationName
+
     def getSupportedServiceNames(self):
         return g_ImplementationHelper.getSupportedServiceNames(g_ImplementationName)
+
 
 g_ImplementationHelper.addImplementation(NamedProvider,                   # UNO object class
                                          g_ImplementationName,            # Implementation name
