@@ -4,58 +4,35 @@
 """
 ╔════════════════════════════════════════════════════════════════════════════════════╗
 ║                                                                                    ║
-║   Copyright (c) 2020-25 https://prrvchr.github.io                                  ║
+║   Copyright (c) 2020-26 https://prrvchr.github.io                                  ║
 ║                                                                                    ║
-║   Permission is hereby granted, free of charge, to any person obtaining            ║
-║   a copy of this software and associated documentation files (the "Software"),     ║
-║   to deal in the Software without restriction, including without limitation        ║
-║   the rights to use, copy, modify, merge, publish, distribute, sublicense,         ║
-║   and/or sell copies of the Software, and to permit persons to whom the Software   ║
-║   is furnished to do so, subject to the following conditions:                      ║
-║                                                                                    ║
-║   The above copyright notice and this permission notice shall be included in       ║
-║   all copies or substantial portions of the Software.                              ║
-║                                                                                    ║
-║   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,                  ║
-║   EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES                  ║
-║   OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.        ║
-║   IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY             ║
-║   CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,             ║
-║   TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE       ║
-║   OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                    ║
+║   This Source Code Form is subject to the terms of the Mozilla Public              ║
+║   License, v. 2.0. If a copy of the MPL was not distributed with this              ║
+║   file, You can obtain one at https://mozilla.org/MPL/2.0/.                        ║
 ║                                                                                    ║
 ╚════════════════════════════════════════════════════════════════════════════════════╝
 """
 
-from com.sun.star.logging.LogLevel import INFO
+from com.sun.star.rest.ParameterType import JSON  # noqa
 
-from com.sun.star.ucb import IllegalIdentifierException
+from .ucp.provider import Provider as ProviderBase
 
-from com.sun.star.rest.ParameterType import JSON
+from .dbtool.helper import currentUnoDateTime
 
-from .ucp import Provider as ProviderBase
-from .ucp import g_ucboffice
+from .config.configuration import State
 
-from .dbtool import currentDateTimeInTZ
-from .dbtool import currentUnoDateTime
-
-from .unotool import getResourceLocation
-
-from .configuration import g_identifier
-from .configuration import g_scheme
 from .configuration import g_provider
 from .configuration import g_host
 from .configuration import g_url
 from .configuration import g_upload
-from .configuration import g_userfields
-from .configuration import g_drivefields
-from .configuration import g_itemfields
 from .configuration import g_chunk
 from .configuration import g_pages
 from .configuration import g_ucpfolder
 
-import ijson
-import traceback
+try:
+    import ijson
+except ImportError as e:
+    State.restart = True
 
 
 class Provider(ProviderBase):
@@ -63,25 +40,28 @@ class Provider(ProviderBase):
     @property
     def BaseUrl(self):
         return g_url
+
     @property
     def Host(self):
         return g_host
+
     @property
     def Name(self):
         return g_provider
+
     @property
     def UploadUrl(self):
         return g_upload
 
     # Must be implemented method
-    def getDocumentLocation(self, user, item):
+    def getDocumentLocation(self, _user, item):
         # XXX: Nothing to do here
         return item
 
     def getFirstPullRoots(self, user):
         return (user.RootId, )
 
-    def getUser(self, source, request, name):
+    def getUser(self, source, request, _name):
         return self._getUser(source, request)
 
     def mergeNewFolder(self, user, oldid, response):
@@ -91,7 +71,7 @@ class Provider(ProviderBase):
             newid = user.DataBase.updateNewItemId(user.Id, oldid, *items)
         return newid
 
-    def parseFolder(self, user, data, parameter):
+    def parseFolder(self, user, _data, parameter):
         return self.parseItems(user.Request, parameter, user.RootId)
 
     def parseItems(self, request, parameter, rootid):
@@ -131,7 +111,7 @@ class Provider(ProviderBase):
                         elif (prefix, event) == ('entries.item.size', 'number'):
                             size = value
                         elif (prefix, event) == ('entries.item.path_display', 'string'):
-                            part1, sep, part2 = value.rpartition('/')
+                            part1, _sep, _part2 = value.rpartition('/')
                             if part1:
                                 path = part1
                             else:
@@ -188,7 +168,7 @@ class Provider(ProviderBase):
         parameter = self.getRequestParameter(request, 'getUser')
         response = request.execute(parameter)
         if not response.Ok:
-            self.raiseIllegalIdentifierException(source, 561, parameter, response)
+            self.raiseIllegalIdentifierException(source, 100201, parameter, response)
         return self._parseUser(response)
 
     def _parseNewFolder(self, response):
@@ -330,4 +310,3 @@ class Provider(ProviderBase):
             parameter.setHeader('Content-Type', 'application/octet-stream')
 
         return parameter
-
