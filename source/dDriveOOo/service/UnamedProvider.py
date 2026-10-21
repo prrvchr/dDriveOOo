@@ -38,20 +38,18 @@ from com.sun.star.ucb import XParameterizedContentProvider
 
 from com.sun.star.logging.LogLevel import INFO
 
-from ddrive import ContentProvider
+from ddrive.contentprovider import ContentProvider
 
-from ddrive import getLogger
+from ddrive.logger.helper import getLogger
 
-from ddrive import g_identifier
-from ddrive import g_basename
-from ddrive import g_defaultlog
-
-import traceback
+from ddrive.configuration import g_basename
+from ddrive.configuration import g_defaultlog
 
 # pythonloader looks for a static g_ImplementationHelper variable
 g_ImplementationHelper = unohelper.ImplementationHelper()
 g_ImplementationName = 'io.github.prrvchr.dDriveOOo.UnamedProvider'
-g_ServiceNames = ('io.github.prrvchr.dDriveOOo.UnamedProvider', 'com.sun.star.ucb.ContentProviderProxy')
+g_ServiceNames = ('io.github.prrvchr.dDriveOOo.UnamedProvider',
+                  'com.sun.star.ucb.ContentProviderProxy')
 
 
 class UnamedProvider(unohelper.Base,
@@ -64,11 +62,12 @@ class UnamedProvider(unohelper.Base,
         self._ctx = ctx
         self._provider = None
         self._logger = getLogger(ctx, g_defaultlog, g_basename)
-        self._logger.logprb(INFO, 'UnamedProvider', '__init__', 101, g_ImplementationName)
+        self._logger.logr(INFO, 20101, g_ImplementationName)
 
     # XContentProvider
     def queryContent(self, identifier):
         return self.getContentProvider().queryContent(identifier)
+
     def compareContentIds(self, identifier1, identifier2):
         return self.getContentProvider().compareContentIds(identifier1, identifier2)
 
@@ -83,18 +82,22 @@ class UnamedProvider(unohelper.Base,
         return self._provider
 
     # XParameterizedContentProvider
-    def registerInstance(self, template, arguments, replace):
+    def registerInstance(self, _template, _arguments, _replace):
         return None
+
     def deregisterInstance(self, scheme, authority):
         pass
 
     # XServiceInfo
     def supportsService(self, service):
         return g_ImplementationHelper.supportsService(g_ImplementationName, service)
+
     def getImplementationName(self):
         return g_ImplementationName
+
     def getSupportedServiceNames(self):
         return g_ImplementationHelper.getSupportedServiceNames(g_ImplementationName)
+
 
 g_ImplementationHelper.addImplementation(UnamedProvider,                  # UNO object class
                                          g_ImplementationName,            # Implementation name
