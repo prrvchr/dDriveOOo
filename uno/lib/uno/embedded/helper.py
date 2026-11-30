@@ -29,13 +29,19 @@
 
 from com.sun.star.sdbc import SQLException
 
-from .jdbcdriver import g_extension as g_extension1
-from .jdbcdriver import g_identifier as g_identifier1
-from .jdbcdriver import g_version as g_version1
+from .setup.setupcheck import Check
+
+from .jdbcdriver.configuration import g_extension
+from .jdbcdriver.configuration import g_identifier
+from .jdbcdriver.configuration import g_version
 
 
 def getExtensions():
-    return {g_identifier1: (g_extension1, g_version1)}
+    return {g_identifier: (g_extension, g_version)}
+
+
+def getSetupState(ctx):
+    return Check.getState(ctx, extensions=getExtensions())
 
 
 def getException(logger, source, code, exc, state, resource, *args):
