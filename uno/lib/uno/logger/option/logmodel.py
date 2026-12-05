@@ -27,23 +27,20 @@
 ╚════════════════════════════════════════════════════════════════════════════════════╝
 """
 
-from com.sun.star.logging.LogLevel import SEVERE
-from com.sun.star.logging.LogLevel import WARNING
-from com.sun.star.logging.LogLevel import INFO
-from com.sun.star.logging.LogLevel import CONFIG
-from com.sun.star.logging.LogLevel import FINE
-from com.sun.star.logging.LogLevel import FINER
-from com.sun.star.logging.LogLevel import FINEST
 from com.sun.star.logging.LogLevel import ALL
 from com.sun.star.logging.LogLevel import OFF
 
 from ...logger.loggerpool import LoggerPool
 
 from ...logger.helper import getAvailableLoggers
+from ...logger.helper import getDefaultHandler
+from ...logger.helper import getHandlerIndex
+from ...logger.helper import getIndexLevel
+from ...logger.helper import getLevelIndex
+from ...logger.helper import getLogHandlers
+from ...logger.helper import isRollerHandler
 
-from ...unotool import getConfiguration
-
-from ...config.configuration import g_roller
+from ...unotool.helper import getConfiguration
 
 from ...configuration import g_identifier
 
@@ -51,6 +48,7 @@ from ...configuration import g_identifier
 class LogModel():
     def __init__(self, ctx, listener):
         self._ctx = ctx
+        self.disposed = False
         self._listener = listener
         self._pool = LoggerPool(ctx)
         self._pool.addModifyListener(listener)
@@ -66,17 +64,28 @@ class LogModel():
     def getLoggerNames(self):
         return getAvailableLoggers(self._config, g_identifier)
 
-    def getLogger(self, name):
-        return self._pool.getNamedLogger(name)
-
     def getLoggerSetting(self, name):
-        return self._getLoggerSetting(name)
+        if name not in self._settings:
+            if self._config.hasByName(name):
+                config = self._config.getByName(name)
+                level = config.LogLevel
+                enabled = level != OFF
+                level = level if enabled else ALL
+                handler = config.DefaultHandler
+            else:
+                level = ALL
+                enabled = False
+                handler = getDefaultHandler()
+            self._settings[name] = [enabled, level, handler]
+        enabled, level, handler = self._settings[name]
+        return enabled, getLevelIndex(level), getHandlerIndex(handler), isRollerHandler(handler)
 
     def saveSetting(self):
         for name in self._settings:
             if not self._config.hasByName(name):
                 continue
-            level, handler = self._settings[name]
+            enabled, level, handler = self._settings[name]
+            level = level if enabled else OFF
             config = self._config.getByName(name)
             if level != config.LogLevel:
                 config.LogLevel = level
@@ -88,74 +97,26 @@ class LogModel():
             self._config.commitChanges()
         return False
 
+    def getLogger(self, name):
+        return self._pool.getNamedLogger(name)
+
+    def enableLogger(self, name, enabled):
+        self._settings[name][0] = enabled
+        return getLevelIndex(self._settings[name][1]) if enabled else -1
+
 # Public setter method
     def dispose(self):
-        self._pool.removeModifyListener(self._listener)
+        self.disposed = True
+        if self._listener:
+            self._pool.removeModifyListener(self._listener)
+            self._listener = None
 
-    def enableLogger(self, name, level, enabled):
-        self._settings[name][0] = self._getLogLevels(level) if enabled else OFF
-
-    def setLevel(self, name, level):
-        self._settings[name][0] = self._getLogLevels(level)
+    def setLevel(self, name, index):
+        self._settings[name][1] = getIndexLevel(index)
 
     def toggleHandler(self, name, index, roller):
-        self._settings[name][1] = self._getLogHandler(index, roller)
+        self._settings[name][2] = self._getLogHandler(index, roller)
 
 # Private getter method
-    def _getLoggerSetting(self, name):
-        if name in self._settings:
-            level, handler = self._settings[name]
-        elif self._config.hasByName(name):
-            config = self._config.getByName(name)
-            level = config.LogLevel
-            handler = config.DefaultHandler
-            self._settings[name] = [level, handler]
-        else:
-            return False, self._getDefaultLevelIndex(), self._getDefaultHandlerIndex(), False
-        return level != OFF, self._getLevelIndex(level), self._getHandlerIndex(handler), self._isRoller(handler)
-
-    def _getLogLevels(self, level):
-        return self._logLevels()[level]
-
-    def _getLevelIndex(self, level):
-        if level in self._logLevels():
-            index = self._logLevels().index(level)
-        else:
-            index = self._getDefaultLevelIndex()
-        return index
-
-    def _getDefaultLevel(self):
-        return ALL
-
-    def _getDefaultLevelIndex(self):
-        return self._logLevels().index(self._getDefaultLevel())
-
-    def _getDefaultHandler(self):
-        return self._logHandlers[self._getDefaultHandlerIndex()]
-
-    def _getDefaultHandlerIndex(self):
-        return 0
-
-    def _isRoller(self, handler):
-        return handler == g_roller
-
     def _getLogHandler(self, index, roller):
-        return self._logHandlers()[index * (index + roller)]
-
-    def _getHandlerIndex(self, handler):
-        return min(1, self._logHandlers().index(handler))
-
-    def _logHandlers(self):
-        return ('com.sun.star.logging.ConsoleHandler',
-                'com.sun.star.logging.FileHandler',
-                g_roller)
-
-    def _logLevels(self):
-        return (SEVERE,
-                WARNING,
-                INFO,
-                CONFIG,
-                FINE,
-                FINER,
-                FINEST,
-                ALL)
+        return getLogHandlers()[index * (index + roller)]
